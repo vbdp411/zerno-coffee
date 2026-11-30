@@ -1,0 +1,339 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ==========================================================================
+   ЗЕРНО — «Этикетка обжарщика»
+   Токены дублируются в CSS-переменных, чтобы их видели SVG и GSAP.
+   ========================================================================== */
+
+:root {
+  --paper: #f3ebdd;
+  --paper-deep: #eadfcb;
+  --ink: #1e1a17;
+  --ink-soft: #4a423b;
+  --stamp: #c8402a;
+  --stamp-ink: #a3341f;
+  --kraft: #d8c3a0;
+  --olive: #5b6b3a;
+
+  --ease-stamp: cubic-bezier(0.2, 1.3, 0.4, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --header-h: 4rem;
+  color-scheme: light;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    @apply bg-paper font-sans text-body text-ink;
+    min-height: 100dvh;
+  }
+
+  /* Зерно бумаги: статичная SVG-текстура, без анимации и без перерисовки. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0.35;
+    mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .36 0 0 0 0 .25 0 0 0 .18 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-display font-normal uppercase;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  ::selection {
+    background: var(--stamp);
+    color: var(--paper);
+  }
+
+  /* Видимый фокус: двойной контур читается и на бумаге, и на тёмной пачке. */
+  :focus-visible {
+    outline: 3px solid var(--stamp-ink);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+
+  button,
+  [role="button"],
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+@layer components {
+  .shell {
+    @apply mx-auto w-full max-w-shell px-gutter;
+  }
+
+  /* Машинописная строка лота: «ВЫСОТА — 1900 М» */
+  .lot {
+    @apply font-mono text-label uppercase;
+  }
+
+  /* Основная кнопка: оттиск, при нажатии «вдавливается» в бумагу. */
+  .btn {
+    @apply inline-flex min-h-tap items-center justify-center gap-2 rounded-label border-2 border-ink px-6 py-3
+      font-mono text-small font-medium uppercase tracking-[0.08em] shadow-print
+      transition-transform duration-quick ease-out;
+  }
+  .btn:hover {
+    transform: translate(-1px, -1px);
+  }
+  .btn:active {
+    transform: translate(4px, 4px);
+    box-shadow: none;
+  }
+  .btn-primary {
+    @apply bg-stamp-ink text-paper;
+  }
+  .btn-ghost {
+    @apply bg-paper text-ink;
+  }
+
+  /* Пунктирная «линия отреза», как на этикетке. */
+  .perforation {
+    background-image: linear-gradient(to right, var(--ink) 50%, transparent 0);
+    background-size: 10px 2px;
+    background-repeat: repeat-x;
+    height: 2px;
+  }
+
+  .visually-hidden {
+    position: absolute !important;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+/* --- Lenis ------------------------------------------------------------- */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
+/* --- Уважение к prefers-reduced-motion ------------------------------------
+   CSS-движение выключается здесь; GSAP-анимации проверяют тот же запрос
+   через gsap.matchMedia() и не создаются вовсе — контент остаётся на месте. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* --- Движение ------------------------------------------------------------
+   Класс motion-ok ставит инлайн-скрипт в <head>, если пользователь
+   не просил уменьшить движение. Без него (или без JS) всё видно сразу. */
+.motion-ok [data-reveal]:not([data-revealed]) {
+  opacity: 0;
+  transform: translate3d(0, 28px, 0);
+}
+
+/* Заголовок по строкам: строка выезжает из-под маски.
+   CSS-анимация стартует с первой отрисовки, не дожидаясь JS — так
+   не страдает LCP. */
+.line-mask {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+}
+.line-mask > span {
+  display: block;
+  animation: line-up 0.95s var(--ease-out-expo) both;
+  animation-delay: calc(var(--i, 0) * 90ms + 100ms);
+}
+/* Старт с 0.02 и 75%, а не с 0 и 105%: глазу не видно, но браузер считает
+   строку отрисованной с первого кадра — LCP не ждёт конца анимации. */
+@keyframes line-up {
+  from {
+    opacity: 0.02;
+    transform: translate3d(0, 75%, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.fade-up {
+  animation: fade-up 0.8s var(--ease-out-expo) both;
+  animation-delay: var(--d, 0ms);
+}
+@keyframes fade-up {
+  from {
+    opacity: 0.02;
+    transform: translate3d(0, 24px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* «Удар печати»: чуть больше нормы → на место, с отдачей. */
+.stamp-in {
+  animation: stamp-in 0.55s var(--ease-stamp) both;
+  animation-delay: var(--d, 0ms);
+}
+@keyframes stamp-in {
+  from {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.badge-pop {
+  animation: stamp-in 0.4s var(--ease-stamp) both;
+}
+
+/* Карточка каталога, появившаяся после смены фильтров. */
+.card-in {
+  animation: fade-up 0.5s var(--ease-out-expo) both;
+  animation-delay: var(--d, 0ms);
+}
+
+/* Карточка товара: пачка наклоняется, на этикетке проступают ноты. */
+.pack-tilt {
+  transition: transform 0.5s var(--ease-stamp);
+}
+.group:hover .pack-tilt,
+.group:focus-visible .pack-tilt {
+  transform: rotate(-6deg) translate3d(0, -6px, 0);
+}
+.pack-notes {
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.group:hover .pack-notes,
+.group:focus-visible .pack-notes {
+  opacity: 1;
+}
+@media (hover: none) {
+  .pack-notes {
+    display: none;
+  }
+}
+
+/* Курсор: кольцо, растущее над интерактивом. */
+.cursor-dot {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 90;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--stamp);
+  border-radius: 999px;
+  pointer-events: none;
+  will-change: transform;
+}
+.cursor-dot[data-active="true"] {
+  background: rgb(200 64 42 / 0.12);
+}
+
+/* Пар над чашкой: поднимается и тает. */
+.steam path {
+  animation: steam 3.2s ease-in-out infinite;
+}
+.steam path:nth-child(2) {
+  animation-delay: 0.6s;
+}
+.steam path:nth-child(3) {
+  animation-delay: 1.2s;
+}
+@keyframes steam {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  40% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -12px, 0);
+  }
+}
+
+/* --- Поля форм ----------------------------------------------------------- */
+@layer components {
+  .field {
+    @apply min-h-tap w-full rounded-label border-2 border-ink bg-paper px-4 py-3 text-body text-ink placeholder:text-ink-soft/70;
+  }
+  .field[aria-invalid="true"] {
+    @apply border-stamp-ink bg-[#F8E4DC];
+  }
+  .field-error {
+    @apply mt-2 flex items-start gap-2 text-small font-medium text-stamp-ink;
+  }
+  .field-error::before {
+    content: "✕";
+    font-weight: 700;
+  }
+}
+
+/* Фильтр-чип: настоящий чекбокс, внешний вид — у соседнего span. */
+@layer components {
+  .chip {
+    @apply relative inline-flex cursor-pointer;
+  }
+  .chip-face {
+    @apply inline-flex min-h-tap items-center rounded-pill border-2 border-ink bg-paper px-4 font-mono text-small
+      transition-colors duration-quick;
+  }
+  .chip:hover .chip-face {
+    @apply bg-paper-deep;
+  }
+  .peer:checked ~ .chip-face {
+    @apply bg-ink text-paper;
+  }
+  .peer:focus-visible ~ .chip-face {
+    outline: 3px solid var(--stamp-ink);
+    outline-offset: 3px;
+  }
+}
+
+/* Контурные номера шагов: декоративные, поэтому без заливки. */
+.outline-num {
+  color: transparent;
+  -webkit-text-stroke: 2px currentColor;
+}
