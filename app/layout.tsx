@@ -71,15 +71,10 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-/** Ставится до первой отрисовки: прятать блоки для анимации можно только с JS и без reduced-motion. */
-const motionScript = `try{if(!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('motion-ok')}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ru" className={`${display.variable} ${displayLatin.variable} ${mono.variable} ${sans.variable}`} suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: motionScript }} />
-      </head>
       <body>
         <CartProvider>
           <MotionProvider>

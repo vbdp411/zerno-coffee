@@ -1,37 +1,66 @@
 "use client";
 
-import { useRef } from "react";
-import { useMotion, MQ_MOTION } from "@/lib/gsap";
+import { useEffect, useRef } from "react";
+import { loadGsap, prefersReducedMotion } from "@/lib/gsap";
 
-/** Счётчик: досчитывает до value, когда появляется на экране. */
+/**
+ * Счётчик: досчитывает до value, когда появляется на экране.
+ *
+ * Момент появления ловит IntersectionObserver, а не ScrollTrigger: позиции
+ * триггеров сдвигаются, когда «Путь зерна» добавляет высоту под пин, а
+ * наблюдатель смотрит на реальное положение блока и не может «промахнуться».
+ * Число в разметке — итоговое: без JS, при reduced-motion и если что-то
+ * пошло не так, видно правильное значение, а не 0.
+ */
 export function Counter({ value, className }: { value: number; className?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
 
-  useMotion(({ gsap }) => {
-    const mm = gsap.matchMedia();
-    mm.add(MQ_MOTION, () => {
-      const el = ref.current!;
-      // Уже на экране к моменту загрузки — не «обнуляем» видимое число.
-      if (el.getBoundingClientRect().top < window.innerHeight * 0.9) return;
-      const state = { n: 0 };
-      el.textContent = "0";
-      gsap.to(state, {
-        n: value,
-        duration: 1.6,
-        ease: "power2.out",
-        onUpdate: () => {
-          el.textContent = String(Math.round(state.n));
-        },
-        scrollTrigger: { trigger: el, start: "top 90%", once: true },
-      });
-      return () => {
-        el.textContent = String(value);
-      };
-    });
-    return () => mm.revert();
-  });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || prefersReducedMotion() || !("IntersectionObserver" in window)) return;
+    // Уже на экране — не «обнуляем» видимое число.
+    if (el.getBoundingClientRect().top < window.innerHeight * 0.9) return;
 
-  // Без JS и при reduced-motion сразу видно итоговое число.
+    let tween: { kill: () => void } | undefined;
+    let cancelled = false;
+    el.textContent = "0";
+
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        io.disconnect();
+        loadGsap()
+          .then(({ gsap }) => {
+            if (cancelled) return;
+            const state = { n: 0 };
+            tween = gsap.to(state, {
+              n: value,
+              duration: 1.6,
+              ease: "power2.out",
+              onUpdate: () => {
+                el.textContent = String(Math.round(state.n));
+              },
+              onComplete: () => {
+                el.textContent = String(value);
+              },
+            });
+          })
+          .catch(() => {
+            el.textContent = String(value);
+          });
+      },
+      { rootMargin: "0px 0px -10% 0px" },
+    );
+    io.observe(el);
+
+    return () => {
+      cancelled = true;
+      io.disconnect();
+      tween?.kill();
+      el.textContent = String(value);
+    };
+  }, [value]);
+
   return (
     <span ref={ref} className={`tabular-nums ${className ?? ""}`}>
       {value}

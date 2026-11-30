@@ -93,7 +93,7 @@ export function Checkout() {
 
   return (
     <div className="shell pt-10">
-      <p className="lot text-stamp-ink">Шаг 1 из 1 · без оплаты на сайте</p>
+      <p className="lot text-stamp-ink">Без оплаты на сайте</p>
       <h1 className="mt-3 text-display-l">Оформление</h1>
 
       <div className="mt-10 grid gap-10 lg:grid-cols-[1fr_24rem] lg:gap-16">

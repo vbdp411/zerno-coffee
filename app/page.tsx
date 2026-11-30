@@ -98,7 +98,7 @@ export default function HomePage() {
           {[
             { value: 12, unit: "стран", label: "в меню за год: лоты меняются по сезону урожая" },
             { value: 48, unit: "часов", label: "от обжарки до отправки, а не месяцы на складе" },
-            { value: countries, unit: "стран", label: `сейчас в каталоге: ${products.length} сортов на выбор` },
+            { value: countries, unit: "стран", label: `сейчас в каталоге: ${products.length} сортов из ${countries} стран` },
           ].map((s) => (
             <div key={s.label} className="flex flex-col bg-paper p-6" data-reveal>
               <dt className="lot order-2 mt-3 text-ink-soft">{s.label}</dt>

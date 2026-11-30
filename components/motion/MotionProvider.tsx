@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import type Lenis from "lenis";
 import { loadGsap, prefersReducedMotion } from "@/lib/gsap";
@@ -56,14 +56,26 @@ export function MotionProvider({ children }: { children: React.ReactNode }) {
 
   /*
    * Появление блоков [data-reveal]: сдвиг + прозрачность, по очереди.
-   * Сделано на IntersectionObserver + CSS-переходе, без GSAP: блоки
-   * не ждут загрузки библиотеки, а анимируются только opacity и transform.
+   * IntersectionObserver + CSS-переход, без GSAP: блоки не ждут загрузки
+   * библиотеки и не зависят от пересчёта ScrollTrigger после пина.
+   *
+   * useLayoutEffect — до отрисовки: блоки, которые уже на экране (или выше),
+   * сразу получают .is-in, и только потом на <html> ставится reveal-ready,
+   * от которого CSS прячет остальные. Если что-то здесь упадёт, класса
+   * не будет и контент останется видимым.
    * Если прокрутка «перепрыгнула» блоки (End, якорь), показываем и всё,
    * что выше пересёкшегося блока, — ничего не остаётся невидимым.
    */
-  useEffect(() => {
-    if (!document.documentElement.classList.contains("motion-ok")) return;
-    const pending = Array.from(document.querySelectorAll<HTMLElement>("[data-reveal]:not(.is-in)"));
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    if (prefersReducedMotion() || !("IntersectionObserver" in window)) return;
+
+    const fold = window.innerHeight * 0.92;
+    const pending: HTMLElement[] = [];
+    document.querySelectorAll<HTMLElement>("[data-reveal]:not(.is-in)").forEach((el) => {
+      if (el.getBoundingClientRect().top < fold) el.classList.add("is-in");
+      else pending.push(el);
+    });
     if (!pending.length) return;
 
     const io = new IntersectionObserver(
@@ -82,7 +94,15 @@ export function MotionProvider({ children }: { children: React.ReactNode }) {
       { rootMargin: "0px 0px -8% 0px" },
     );
     pending.forEach((el) => io.observe(el));
-    return () => io.disconnect();
+    root.classList.add("reveal-ready");
+
+    return () => {
+      io.disconnect();
+      // При уходе со страницы показываем всё, что осталось: новый экран
+      // заново решит, что прятать.
+      root.classList.remove("reveal-ready");
+      pending.forEach((el) => el.classList.add("is-in"));
+    };
   }, [pathname]);
 
   return <LenisContext.Provider value={lenis}>{children}</LenisContext.Provider>;

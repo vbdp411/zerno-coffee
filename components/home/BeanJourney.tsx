@@ -55,7 +55,7 @@ export function BeanJourney() {
   const bar = useRef<HTMLDivElement>(null);
 
   useMotion(
-    ({ gsap }) => {
+    ({ gsap, ScrollTrigger }) => {
       const mm = gsap.matchMedia();
       mm.add("(min-width: 768px) and (prefers-reduced-motion: no-preference)", () => {
         const el = track.current!;
@@ -106,6 +106,17 @@ export function BeanJourney() {
             },
           );
         });
+
+        // Пин добавляет под секцией высоту, равную горизонтальному пути.
+        // Триггеры ниже (бегущая строка и др.) могли посчитать позиции до неё,
+        // в том числе созданные раньше этой секции. Сортируем по месту на
+        // странице и пересчитываем — в следующем кадре, когда все компоненты
+        // уже создали свои триггеры.
+        const raf = requestAnimationFrame(() => {
+          ScrollTrigger.sort();
+          ScrollTrigger.refresh();
+        });
+        return () => cancelAnimationFrame(raf);
       });
     },
     [],
